@@ -53,3 +53,6 @@ Each game is its own binder with its own colors, in dark and light themes.
 - Live scan and binder page scan are experimental and must be turned on in the settings.
 - Card data comes from Scryfall, YGOPRODeck, TCGdex, Netdeck.gg, Lorcast, OPTCG API and WeissSchwarz-ENG-DB.
 - TCG Binder is an unofficial fan project and is not affiliated with any publisher. The full legal notices are in the app under "About".
+
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/I3I24ELKD)
