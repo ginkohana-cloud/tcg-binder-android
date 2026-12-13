@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCG Binder – trading card collection app for Android</title>
+<meta name="description" content="Free Android app to scan trading cards, count every printing and see what you're missing. Magic, Pokémon, Yu-Gi-Oh!, Lorcana, One Piece, Weiß Schwarz, Cyberpunk TCG.">
+<style>
+  :root {
+    --bg: #111015; --panel: #1b1a21; --raised: #26252e; --line: #2f2e38;
+    --text: #ece9f2; --muted: #9c98a8; --accent: #e8b04a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 800; letter-spacing: .02em; font-size: 18px; }
+  .logo span { color: var(--accent); }
+  nav { display: flex; gap: 18px; align-items: center; font-size: 14px; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--text); }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .lang button {
+    background: none; border: 0; color: var(--muted); padding: 4px 10px; cursor: pointer; font: inherit; font-size: 13px;
+  }
+  .lang button.on { background: var(--raised); color: var(--text); }
+
+  .hero { padding: 72px 0 56px; }
+  .hero h1 { font-size: clamp(32px, 6vw, 54px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -.02em; }
+  .hero p { font-size: 19px; color: var(--muted); max-width: 640px; margin: 0 0 30px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-block; padding: 13px 22px; border-radius: 10px; font-weight: 700; text-decoration: none;
+    background: var(--accent); color: #17120a;
+  }
+  .btn.ghost { background: var(--raised); color: var(--text); }
+  .small { font-size: 13px; color: var(--muted); margin-top: 14px; }
+
+  .games { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; }
+  .game {
+    padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px;
+  }
+  .game i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -.01em; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h3 { margin: 0 0 10px; font-size: 17px; }
+  .card ul { margin: 0; padding-left: 18px; color: var(--muted); }
+  .card li { margin: 4px 0; }
+  .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-left: 4px; }
+
+  ol.steps { padding-left: 20px; color: var(--muted); }
+  ol.steps li { margin: 6px 0; }
+  ol.steps b { color: var(--text); }
+
+  .legal p { color: var(--muted); font-size: 14px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+  [data-l]:not(.show) { display: none; }
+  @media (max-width: 640px) { nav a { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="logo">TCG <span>Binder</span></div>
+    <nav>
+      <a href="#features"><span data-l="en">Features</span><span data-l="de">Funktionen</span></a>
+      <a href="#download">Download</a>
+      <a href="#privacy"><span data-l="en">Privacy</span><span data-l="de">Datenschutz</span></a>
+      <div class="lang"><button data-set="en">EN</button><button data-set="de">DE</button></div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>
+      <span data-l="en">Your trading cards. Every printing. One app.</span>
+      <span data-l="de">Deine Sammelkarten. Jedes Printing. Eine App.</span>
+    </h1>
+    <p>
+      <span data-l="en">TCG Binder is a free Android app to scan your cards, count every printing separately and see what you're still missing in each set. Your collection stays on your phone: no account, no server, no ads.</span>
+      <span data-l="de">TCG Binder ist eine kostenlose Android-App: Karten scannen, jedes Printing einzeln zählen und sehen, was dir pro Set noch fehlt. Deine Sammlung bleibt auf dem Handy, ohne Konto, Server oder Werbung.</span>
+    </p>
+    <div class="btns">
+      <a class="btn release-link" href="#download"><span data-l="en">Download APK</span><span data-l="de">APK herunterladen</span></a>
+      <a class="btn ghost repo-link" href="#"><span data-l="en">Source on GitHub</span><span data-l="de">Quellcode auf GitHub</span></a>
+    </div>
+    <div class="small"><span data-l="en">Android 8.0 or newer · free · version </span><span data-l="de">Android 8.0 oder neuer · kostenlos · Version </span>1.2.1</div>
+
+    <div class="games">
+      <div class="game"><i style="background:#d9b45a"></i>Magic: The Gathering</div>
+      <div class="game"><i style="background:#ffcb05"></i>Pokémon TCG</div>
+      <div class="game"><i style="background:#e8b04a"></i>Yu-Gi-Oh!</div>
+      <div class="game"><i style="background:#d9a441"></i>Disney Lorcana</div>
+      <div class="game"><i style="background:#c8102e"></i>One Piece Card Game</div>
+      <div class="game"><i style="background:#e23a4e"></i>Weiß Schwarz</div>
+      <div class="game"><i style="background:#fcee0a"></i>Cyberpunk TCG</div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2><span data-l="en">Features</span><span data-l="de">Funktionen</span></h2>
+      <p class="lead">
+        <span data-l="en">Each game is its own binder with its own colors, in dark and light themes. Extras like locations or grading are switched on per game, so the app stays lean.</span>
+        <span data-l="de">Jedes Spiel ist ein eigener Binder mit eigenen Farben, in Dunkel und Hell. Extras wie Lagerorte oder Grading schaltest du pro Spiel ein, so bleibt die App schlank.</span>
+      </p>
+      <div class="grid">
+        <div class="card">
+          <h3><span data-l="en">Adding cards</span><span data-l="de">Karten erfassen</span></h3>
+          <ul data-l="en">
+            <li>Camera scan by set code, number or name</li>
+            <li>Serial scan for whole boosters</li>
+            <li>Import from text and CSV (Moxfield, Manabox, Dragon Shield)</li>
+            <li>Live scan <span class="tag">experimental</span></li>
+            <li>Scan whole 9-pocket binder pages <span class="tag">experimental</span></li>
+          </ul>
+          <ul data-l="de">
+            <li>Kamera-Scan über Set-Code, Nummer oder Name</li>
+            <li>Serien-Scan für ganze Booster</li>
+            <li>Import aus Text und CSV (Moxfield, Manabox, Dragon Shield)</li>
+            <li>Live-Scan <span class="tag">experimentell</span></li>
+            <li>Ganze 9er-Binder-Seiten scannen <span class="tag">experimentell</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><span data-l="en">Collection</span><span data-l="de">Sammlung</span></h3>
+          <ul data-l="en">
+            <li>Mine, Missing, Whole set, Wishlist, Trade</li>
+            <li>Every printing by set, number, language and variant</li>
+            <li>Binder view with 3 × 3 pages</li>
+            <li>Locations, condition, grading, notes</li>
+          </ul>
+          <ul data-l="de">
+            <li>Meine, Fehlend, Ganzes Set, Wunschliste, Tausch</li>
+            <li>Jedes Printing nach Set, Nummer, Sprache und Variante</li>
+            <li>Ordneransicht mit 3 × 3-Seiten</li>
+            <li>Lagerorte, Zustand, Grading, Notizen</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><span data-l="en">Collecting & trading</span><span data-l="de">Sammeln & Tauschen</span></h3>
+          <ul data-l="en">
+            <li>Wishlist that ticks itself off</li>
+            <li>Trade list with a keep limit</li>
+            <li>Trade with friends via QR code, offline</li>
+            <li>Decks matched against your collection</li>
+            <li>Booster diary with your best pulls</li>
+          </ul>
+          <ul data-l="de">
+            <li>Wunschliste, die sich selbst abhakt</li>
+            <li>Tauschliste mit Behalten-Grenze</li>
+            <li>Tauschen mit Freunden per QR-Code, offline</li>
+            <li>Decks mit Abgleich gegen die Sammlung</li>
+            <li>Booster-Tagebuch mit den besten Pulls</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><span data-l="en">And more</span><span data-l="de">Und mehr</span></h3>
+          <ul data-l="en">
+            <li>Statistics, achievements and history with undo</li>
+            <li>Profiles, e.g. for parents and kids</li>
+            <li>Home screen widget</li>
+            <li>New set notifications</li>
+            <li>Automatic backups to a folder of your choice</li>
+          </ul>
+          <ul data-l="de">
+            <li>Statistik, Erfolge und Verlauf mit Rückgängig</li>
+            <li>Profile, z. B. für Eltern und Kinder</li>
+            <li>Startbildschirm-Widget</li>
+            <li>Benachrichtigung bei neuen Sets</li>
+            <li>Automatisches Backup in einen Ordner deiner Wahl</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>Download</h2>
+      <p class="lead">
+        <span data-l="en">TCG Binder is not in the Play Store yet. Install the APK from the latest GitHub release.</span>
+        <span data-l="de">TCG Binder ist noch nicht im Play Store. Installiere die APK aus dem neuesten GitHub-Release.</span>
+      </p>
+      <ol class="steps" data-l="en">
+        <li>Open the <a class="release-link" href="#">latest release</a> and download the <b>.apk</b> file under Assets.</li>
+        <li>Open it on your phone and allow installing from unknown sources when asked.</li>
+        <li>Start the app, pick your language and binders, and scan your first card with <b>+</b>.</li>
+      </ol>
+      <ol class="steps" data-l="de">
+        <li>Öffne das <a class="release-link" href="#">neueste Release</a> und lade die <b>.apk</b>-Datei unter Assets herunter.</li>
+        <li>Öffne sie auf dem Handy und erlaube die Installation aus unbekannten Quellen.</li>
+        <li>Starte die App, wähle Sprache und Binder und scanne deine erste Karte mit <b>+</b>.</li>
+      </ol>
+      <p class="small"><span data-l="en">Requires Android 8.0 or newer. Lorcana card images need Android 12 or newer.</span><span data-l="de">Benötigt Android 8.0 oder neuer. Lorcana-Kartenbilder brauchen Android 12 oder neuer.</span></p>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap">
+      <h2><span data-l="en">Privacy</span><span data-l="de">Datenschutz</span></h2>
+      <div data-l="en">
+        <p class="lead">TCG Binder has no account, no server of its own, no ads and no tracking.</p>
+        <ul class="steps">
+          <li>Your collection, photos and settings are stored only on your phone.</li>
+          <li>Card photos are analysed on the device and are not uploaded.</li>
+          <li>To look up cards, the app sends search queries such as a set code or card name to the public card databases listed below. These services may log your IP address like any website.</li>
+          <li>Backups are only saved to the folder you choose.</li>
+          <li>Permissions: camera (scanning), internet (card data and images), notifications (optional, new sets).</li>
+        </ul>
+      </div>
+      <div data-l="de">
+        <p class="lead">TCG Binder hat kein Konto, keinen eigenen Server, keine Werbung und kein Tracking.</p>
+        <ul class="steps">
+          <li>Sammlung, Fotos und Einstellungen werden nur auf deinem Handy gespeichert.</li>
+          <li>Kartenfotos werden auf dem Gerät ausgewertet und nicht hochgeladen.</li>
+          <li>Um Karten nachzuschlagen, sendet die App Suchanfragen wie Set-Code oder Kartenname an die unten genannten öffentlichen Kartendatenbanken. Diese können wie jede Website deine IP-Adresse protokollieren.</li>
+          <li>Backups werden nur in dem Ordner gespeichert, den du wählst.</li>
+          <li>Berechtigungen: Kamera (Scannen), Internet (Kartendaten und Bilder), Benachrichtigungen (optional, neue Sets).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="support">
+    <div class="wrap">
+      <h2><span data-l="en">Support the project</span><span data-l="de">Projekt unterstützen</span></h2>
+      <p class="lead">
+        <span data-l="en">TCG Binder is free and stays free, with every feature included. If you like it, you can buy me a coffee.</span>
+        <span data-l="de">TCG Binder ist kostenlos und bleibt es, mit allen Funktionen. Wenn dir die App gefällt, kannst du mir einen Kaffee ausgeben.</span>
+      </p>
+      <a href="https://ko-fi.com/I3I24ELKD" target="_blank" rel="noopener"><img height="36" style="border:0;height:36px" src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
+    </div>
+  </section>
+
+  <section id="legal" class="legal">
+    <div class="wrap">
+      <h2><span data-l="en">Legal notices</span><span data-l="de">Rechtliche Hinweise</span></h2>
+      <p>
+        <span data-l="en">TCG Binder is an unofficial fan project and is not affiliated with any publisher. All trademarks, card images and texts belong to their respective owners.</span>
+        <span data-l="de">TCG Binder ist ein inoffizielles Fan-Projekt und mit keinem Verlag verbunden. Alle Marken, Kartenbilder und Texte gehören ihren Rechteinhabern.</span>
+      </p>
+      <p>TCG Binder is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
+      <p>TCG Binder uses trademarks and/or copyrights associated with Disney Lorcana TCG, used under Ravensburger's Community Code Policy. We are expressly prohibited from charging you to use or access this content. TCG Binder is not published, endorsed, or specifically approved by Disney or Ravensburger.</p>
+      <p>Yu-Gi-Oh! © Konami. Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company. One Piece Card Game © Bandai. Weiß Schwarz © Bushiroad. Cyberpunk TCG © CD PROJEKT RED and licensees.</p>
+      <p>
+        <span data-l="en">Card data: </span><span data-l="de">Kartendaten: </span>
+        <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>,
+        <a href="https://ygoprodeck.com" target="_blank" rel="noopener">YGOPRODeck</a>,
+        <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex</a>,
+        <a href="https://netdeck.gg" target="_blank" rel="noopener">Netdeck.gg</a>,
+        <a href="https://lorcast.com" target="_blank" rel="noopener">Lorcast</a>,
+        <a href="https://optcgapi.com" target="_blank" rel="noopener">OPTCG API</a>,
+        WeissSchwarz-ENG-DB.
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>TCG Binder 1.2.1</div>
+    <div><a class="repo-link" href="#">GitHub</a> · <a href="https://ko-fi.com/I3I24ELKD" target="_blank" rel="noopener">Ko-fi</a></div>
+  </div>
+</footer>
+
+<script>
+  // Links to the repo and its latest release, worked out from the GitHub Pages address
+  // (<owner>.github.io/<repo>/). Elsewhere (e.g. a local preview) they stay on this page.
+  (function () {
+    var host = location.hostname, m = host.match(/^([^.]+)\.github\.io$/);
+    if (!m) return;
+    var repo = location.pathname.split('/').filter(Boolean)[0];
+    if (!repo) return;
+    var base = 'https://github.com/' + m[1] + '/' + repo;
+    document.querySelectorAll('.repo-link').forEach(function (a) { a.href = base; });
+    document.querySelectorAll('.release-link').forEach(function (a) { a.href = base + '/releases/latest'; });
+  })();
+
+  // Language toggle: German for German-language browsers, otherwise English
+  (function () {
+    var stored = null;
+    try { stored = localStorage.getItem('lang'); } catch (e) {}
+    var lang = stored || ((navigator.language || 'en').toLowerCase().indexOf('de') === 0 ? 'de' : 'en');
+    function apply(l) {
+      document.documentElement.lang = l;
+      document.querySelectorAll('[data-l]').forEach(function (el) {
+        el.classList.toggle('show', el.getAttribute('data-l') === l);
+      });
+      document.querySelectorAll('.lang button').forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-set') === l);
+      });
+    }
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var l = b.getAttribute('data-set');
+        try { localStorage.setItem('lang', l); } catch (e) {}
+        apply(l);
+      });
+    });
+    apply(lang);
+  })();
+</script>
+</body>
+</html>

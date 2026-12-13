@@ -1,4 +1,4 @@
-# Auto detect text files and perform LF normalization
+# Normalize line endings; keep scripts in the format their OS needs
 * text=auto
 gradlew text eol=lf
 *.sh text eol=lf
