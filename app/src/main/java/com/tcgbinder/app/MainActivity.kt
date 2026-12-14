@@ -313,6 +313,8 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
     var binderMenu by remember { mutableStateOf(false) }
     var scan by remember { mutableStateOf<ScanState?>(null) }
     var manual by remember { mutableStateOf(false) }
+    var manualDraft by remember { mutableStateOf<ManualDraft?>(null) }
+    var foundPlaceholders by remember { mutableStateOf<List<Pair<TCard, TCard>>>(emptyList()) }
     var statsOpen by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
@@ -372,6 +374,17 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
         val job = "images_" + game.key
         if (game in setOf(Game.MAGIC, Game.YUGIOH, Game.POKEMON) && System.currentTimeMillis() - settings.lastRun(job) > 24L * 60 * 60 * 1000) {
             if (runCatching { repo.refreshMissingImages(game) }.isSuccess) settings.markRun(job)
+        }
+    }
+    // Placeholders (cards entered by hand): once a day, ask the database whether it knows them now.
+    LaunchedEffect(game) {
+        val job = "placeholders_" + game.key
+        if (repo.placeholderCount(game) > 0 && System.currentTimeMillis() - settings.lastRun(job) > 20L * 60 * 60 * 1000) {
+            val found = runCatching { repo.checkPlaceholders(game, langs) }
+            if (found.isSuccess) {
+                settings.markRun(job)
+                if (found.getOrThrow().isNotEmpty()) foundPlaceholders = found.getOrThrow()
+            }
         }
     }
     // Pokémon texts are stored differently since this version (energy symbols, no HTML): reload owned cards once.
@@ -549,6 +562,19 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
         }
     }
 
+    /** Asks the database right now whether it knows one placeholder. */
+    fun checkPlaceholder(id: String) {
+        scope.launch {
+            val found = runCatching { repo.checkPlaceholders(game, langs) }.getOrDefault(emptyList()).filter { it.first.id == id }
+            if (found.isEmpty()) {
+                msg(s.checkNothing)
+            } else {
+                infoId = null
+                foundPlaceholders = found
+            }
+        }
+    }
+
     fun change(card: TCard, finish: String, delta: Int) {
         if (repo.entry(game, card.id) == null && card.brief && delta > 0) {
             scope.launch {
@@ -585,11 +611,11 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
     val loadedLists = codes.count { repo.setLists["${game.key}:$it"] != null }
     val tradeKeep = settings.tradeKeep[game] ?: 0
     val wishSnap = repo.wishes.filter { it.game == game }
-    val pool: List<Item> = remember(entriesSnap, show, code, codes.size, loadedLists, repo.cards.size, wishSnap, tradeKeep) {
+    val pool: List<Item> = remember(entriesSnap, show, code, codes.size, loadedLists, repo.cards.size, wishSnap, tradeKeep, settings.legendKeep) {
         when (show) {
             Show.MINE -> entriesSnap.mapNotNull { e -> repo.card(game, e.id)?.let { Item(it, e) } }
             Show.WISH -> repo.wishes(game).mapNotNull { w -> repo.card(game, w.id)?.let { Item(it, repo.entry(game, it.id), wish = w) } }
-            Show.TRADE -> repo.tradeable(game, tradeKeep, settings.has(game, "reserve")).map { (c, f, n) -> Item(c, repo.entry(game, c.id), trade = n, tradeFinish = f) }
+            Show.TRADE -> repo.tradeable(game, tradeKeep, settings.has(game, "reserve"), settings.legendKeep).map { (c, f, n) -> Item(c, repo.entry(game, c.id), trade = n, tradeFinish = f) }
             Show.MISSING -> {
                 val have = repo.ownedSlots(game)
                 codes.flatMap { repo.setCards(game, it) }.filter { it.slot !in have }.distinctBy { it.id }.map { Item(it, null) }
@@ -936,6 +962,7 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
             repo = repo, langs = langs, lastFinish = serial?.preset?.finish ?: lastFinish,
             onAdd = { card, f, q, next -> scan = null; add(card, f, q, next) },
             onDismiss = { scan = null; serial = serial?.copy(paused = true) },
+            onManual = { name -> manualDraft = ManualDraft(st.uri, name); scan = null; serial = serial?.copy(paused = true) },
         )
         null -> {}
     }
@@ -945,6 +972,31 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
             game = game, initial = null, candidates = emptyList(), exact = false, photo = null, repo = repo, langs = langs, lastFinish = lastFinish,
             onAdd = { card, f, q, _ -> manual = false; add(card, f, q, false) },
             onDismiss = { manual = false },
+            onManual = { name -> manualDraft = ManualDraft(null, name); manual = false },
+        )
+    }
+
+    manualDraft?.let { d ->
+        ManualCardDialog(
+            game = game, draft = d, repo = repo, langs = langs, lastFinish = lastFinish,
+            onDone = { card, f, q ->
+                manualDraft = null
+                lastFinish = f
+                msg(s.added(q, card.shownName))
+            },
+            onDismiss = { manualDraft = null },
+        )
+    }
+
+    if (foundPlaceholders.isNotEmpty()) {
+        PlaceholderFoundDialog(
+            found = foundPlaceholders,
+            onSwitch = { pairs ->
+                pairs.forEach { (ph, real) -> repo.migratePlaceholder(ph, real) }
+                foundPlaceholders = emptyList()
+                msg(s.switched(pairs.size))
+            },
+            onLater = { foundPlaceholders = emptyList() },
         )
     }
 
@@ -958,6 +1010,7 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
             onWish = { wishCard = info },
             extras = extras,
             onDismiss = { infoId = null },
+            onCheck = if (info.manual) ({ checkPlaceholder(info.id) }) else null,
         )
     }
 
@@ -1010,7 +1063,7 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
             onWish = if (repo.wishes(game).isEmpty() && tradeKeep == 0) null else {
                 {
                     exporting = false
-                    shareList(ctx, wishShareText(game, repo, s, tradeKeep, settings.has(game, "reserve")), s.exportChooser)
+                    shareList(ctx, wishShareText(game, repo, s, tradeKeep, settings.has(game, "reserve"), settings.legendKeep), s.exportChooser)
                 }
             },
             tradeOn = tradeKeep > 0,
@@ -1295,8 +1348,9 @@ fun CardTile(
                     if (showGrade && e != null && e.grade.isNotBlank() && total > 0) SmallBadge(e.grade, Color(0xFFE8C55A), Color.Black)
                     if (item.trade > 0) SmallBadge("⇄ ${item.trade}" + finishSymbol(game, item.tradeFinish).let { if (it.isEmpty()) "" else " $it" }, p.second, Color.White)
                     if ((e?.special ?: 0) > 0) SmallBadge("✦ ${e?.special}", p.second, Color.White)
+                    if (c.manual) SmallBadge(LocalStrings.current.unverifiedBadge, UnverifiedColor, Color.Black)
                     if (c.lang != "en") SmallBadge(langLabel(c.lang), Chalk, Color.Black)
-                    if (game == Game.CYBERPUNK && c.category != "Retail") SmallBadge(c.category.uppercase(), p.second, Color.White)
+                    if (game == Game.CYBERPUNK && c.category != "Retail" && !c.manual) SmallBadge(c.category.uppercase(), p.second, Color.White)
                 }
             }
             Column(Modifier.padding(horizontal = 10.dp)) {

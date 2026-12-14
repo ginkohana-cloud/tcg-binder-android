@@ -122,9 +122,9 @@ object TradeCode {
 }
 
 /** My side of a trade: wishlist and trade list of a game as trade items. */
-fun myTradeItems(repo: Repo, game: Game, keep: Int, reserve: Boolean): Pair<List<TradeItem>, List<TradeItem>> {
+fun myTradeItems(repo: Repo, game: Game, keep: Int, reserve: Boolean, legendKeep: Int = 0): Pair<List<TradeItem>, List<TradeItem>> {
     val wants = repo.wishes(game).map { TradeItem(if (it.anyPrinting) "" else it.id, it.group, it.finish, it.qty) }
-    val offers = repo.tradeable(game, keep, reserve).map { (c, f, n) -> TradeItem(c.id, c.group, f, n) }
+    val offers = repo.tradeable(game, keep, reserve, legendKeep).map { (c, f, n) -> TradeItem(c.id, c.group, f, n) }
     return wants to offers
 }
 
@@ -132,9 +132,9 @@ fun myTradeItems(repo: Repo, game: Game, keep: Int, reserve: Boolean): Pair<List
 data class TradeRow(val card: TCard?, val name: String, val finish: String, val qty: Int)
 
 /** What I can give my friend (their wishes ∩ my trade list) and what they can give me (their trade list ∩ my wishes). */
-fun matchTrade(repo: Repo, p: TradePayload, keep: Int, reserve: Boolean): Pair<List<TradeRow>, List<TradeRow>> {
+fun matchTrade(repo: Repo, p: TradePayload, keep: Int, reserve: Boolean, legendKeep: Int = 0): Pair<List<TradeRow>, List<TradeRow>> {
     val g = p.game
-    val mine = repo.tradeable(g, keep, reserve).map { Triple(it.first, it.second, it.third) }.toMutableList()
+    val mine = repo.tradeable(g, keep, reserve, legendKeep).map { Triple(it.first, it.second, it.third) }.toMutableList()
     val give = ArrayList<TradeRow>()
     for (w in p.wants) {
         var need = w.qty
@@ -223,7 +223,7 @@ fun TradeDialog(game: Game, repo: Repo, settings: Settings, langs: Set<String>, 
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<List<TradeRow>, List<TradeRow>>?>(null) }
     val codes = remember(mode) {
-        if (mode != "show") emptyList() else myTradeItems(repo, game, keep, reserve).let { (w, o) -> TradeCode.encode(game, w, o) }
+        if (mode != "show") emptyList() else myTradeItems(repo, game, keep, reserve, settings.legendKeep).let { (w, o) -> TradeCode.encode(game, w, o) }
     }
 
     fun open(payload: TradePayload?) {
@@ -231,7 +231,7 @@ fun TradeDialog(game: Game, repo: Repo, settings: Settings, langs: Set<String>, 
             payload == null -> error = s.tradeBadCode
             payload.game != game -> error = s.tradeWrongGame(payload.game.title)
             else -> {
-                result = matchTrade(repo, payload, keep, reserve)
+                result = matchTrade(repo, payload, keep, reserve, settings.legendKeep)
                 mode = "result"
             }
         }

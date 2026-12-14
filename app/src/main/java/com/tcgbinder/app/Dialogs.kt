@@ -186,6 +186,8 @@ fun rememberPrintings(card: TCard?, repo: Repo, langs: Set<String>): Pair<List<T
     var failed by remember(group, langs) { mutableStateOf(false) }
     LaunchedEffect(group, langs) {
         if (card == null || group.isNullOrBlank()) return@LaunchedEffect
+        // A placeholder has no other printings: the database doesn't know it.
+        if (card.manual) { list = listOf(card); return@LaunchedEffect }
         runCatching { repo.provider(card.game).printings(card, langs) }
             .onSuccess { repo.keep(it); list = it }
             .onFailure { failed = true }
@@ -238,6 +240,7 @@ fun AddDialog(
     lastFinish: String,
     onAdd: (card: TCard, finish: String, qty: Int, next: Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onManual: (name: String) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val p = LocalPalette.current
@@ -281,6 +284,8 @@ fun AddDialog(
                 if (photo != null && initial == null) {
                     PhotoPreview(photo)
                     Text(s.scanNoMatch, color = Muted)
+                    Text(s.noDataFrom(dataSource(game)), color = UnverifiedColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    OutlinedButton(onClick = { onManual(query.trim()) }, shape = Shape, modifier = Modifier.padding(top = 4.dp)) { Text(s.manualEntry) }
                     Spacer(Modifier.height(8.dp))
                 }
                 if (candidates.size > 1 && chosen != null) {
@@ -304,7 +309,10 @@ fun AddDialog(
                         label = { Text(s.cardName(game)) }, modifier = Modifier.fillMaxWidth(),
                     )
                     if (looking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-                    if (lookupFailed) Text(s.lookupFailed, color = Danger, fontSize = 13.sp)
+                    if (lookupFailed) {
+                        Text(s.lookupFailed, color = Danger, fontSize = 13.sp)
+                        TextButton(onClick = { onManual(query.trim()) }) { Text(s.manualEntry) }
+                    }
                     suggestions.take(10).forEach { name ->
                         Text(
                             name, color = p.accent,
@@ -320,7 +328,11 @@ fun AddDialog(
                             }.padding(vertical = 10.dp),
                         )
                     }
-                    if (query.trim().length >= 2 && suggestions.isEmpty() && !looking) Text(s.noSuggestions, color = Muted, fontSize = 13.sp)
+                    if (query.trim().length >= 2 && suggestions.isEmpty() && !looking) {
+                        Text(s.noSuggestions, color = Muted, fontSize = 13.sp)
+                        Text(s.noDataFrom(dataSource(game)), color = UnverifiedColor, fontSize = 12.sp)
+                        TextButton(onClick = { onManual(query.trim()) }) { Text(s.manualEntry) }
+                    }
                 } else {
                     if (photo != null && initial != null) {
                         Text(if (exact) s.exactFound else s.checkPrinting, color = if (exact) p.accent else Muted, fontSize = 13.sp)
@@ -345,8 +357,9 @@ fun AddDialog(
                     }
                     Spacer(Modifier.height(4.dp))
                     PrintingPicker(game, list, selected.id, { id -> repo.entry(game, id)?.total ?: 0 }) { selectedId = it.id }
+                    TextButton(onClick = { onManual(selected.name) }) { Text(s.notInList) }
                     if (game.finishes.size > 1) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(s.finishTitle, color = Muted)
                         FinishPicker(game, selected.finishes, fFinish) { finish = it }
                     }
@@ -384,6 +397,7 @@ fun InfoDialog(
     onWish: () -> Unit,
     onDismiss: () -> Unit,
     extras: Set<String> = emptySet(),
+    onCheck: (() -> Unit)? = null,
 ) {
     val s = LocalStrings.current
     val p = LocalPalette.current
@@ -416,6 +430,17 @@ fun InfoDialog(
                 Text(details(card, s), color = Muted, fontSize = 13.sp)
                 if (card.brief) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                }
+                if (card.manual) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(color = p.raised, shape = Shape) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                            SmallBadge(s.unverifiedBadge, UnverifiedColor, Color.Black)
+                            Spacer(Modifier.height(4.dp))
+                            Text(s.placeholderInfo(dataSource(game)), color = Paper, fontSize = 13.sp)
+                            if (onCheck != null) TextButton(onClick = onCheck) { Text(s.checkNow) }
+                        }
+                    }
                 }
 
                 val stats = card.stats.filter { it.second.isNotBlank() }
@@ -954,6 +979,18 @@ fun SettingsDialog(settings: Settings, repo: Repo, onDismiss: () -> Unit, onProf
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(s.tradeKeep, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                             Stepper(keep, 1, 20) { settings.updateTradeKeep(g, it) }
+                        }
+                        if (g == Game.CYBERPUNK) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(s.legendOwn, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Switch(checked = settings.legendKeep > 0, onCheckedChange = { on -> settings.updateLegendKeep(if (on) 1 else 0) })
+                            }
+                            if (settings.legendKeep > 0) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(s.legendKeep, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Stepper(settings.legendKeep, 1, 20) { settings.updateLegendKeep(it) }
+                                }
+                            }
                         }
                     }
                 }

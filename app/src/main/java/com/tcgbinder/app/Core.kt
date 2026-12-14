@@ -242,8 +242,11 @@ data class TCard(
     val slot: String,
     /** True when only a short version is known (some lists don't include all details). */
     val brief: Boolean = false,
+    /** Entered by hand because the database doesn't know the card (yet): a placeholder, not verified. */
+    val manual: Boolean = false,
 ) {
     val shownName: String get() = printedName.ifBlank { name }
+    val isLegend: Boolean get() = game == Game.CYBERPUNK && types.firstOrNull() == "Legend"
     val key: String get() = "${game.key}:$id"
 
     fun toJson(): String = JSONObject()
@@ -252,7 +255,7 @@ data class TCard(
         .put("cat", category).put("ty", JSONArray(types))
         .put("st", JSONArray(stats.map { JSONArray().put(it.first).put(it.second) }))
         .put("tx", text).put("ptx", printedText).put("a", artist).put("f", JSONArray(finishes))
-        .put("if", imageFront).put("ib", imageBack).put("d", releasedAt).put("sl", slot).put("b", brief)
+        .put("if", imageFront).put("ib", imageBack).put("d", releasedAt).put("sl", slot).put("b", brief).put("m", manual)
         .toString()
 
     companion object {
@@ -276,7 +279,7 @@ data class TCard(
                 text = o.optString("tx"), printedText = o.optString("ptx"), artist = o.optString("a"),
                 finishes = list(o, "f").ifEmpty { listOf(Game.of(o.getString("g"))!!.finishes.first()) },
                 imageFront = o.optString("if"), imageBack = o.optString("ib"), releasedAt = o.optString("d"),
-                slot = o.optString("sl"), brief = o.optBoolean("b", false),
+                slot = o.optString("sl"), brief = o.optBoolean("b", false), manual = o.optBoolean("m", false),
             )
         }.getOrNull()
     }
@@ -481,6 +484,13 @@ object CardImages {
     suspend fun load(ctx: Context, url: String): Bitmap? = withContext(Dispatchers.IO) {
         if (url.isBlank()) return@withContext null
         memory.get(url)?.let { return@withContext it }
+        if (url.startsWith("file://")) {
+            // A photo kept on the phone (placeholder cards): no download.
+            val local = File(url.removePrefix("file://"))
+            val bmp = if (local.exists()) decode(local) else null
+            if (bmp != null) memory.put(url, bmp)
+            return@withContext bmp
+        }
         val dir = File(ctx.filesDir, "images").apply { mkdirs() }
         val file = File(dir, key(url) + ".img")
         locks.getOrPut(url) { Mutex() }.withLock {
@@ -836,15 +846,26 @@ object ListFormat {
     }
 }
 
+/** Name of the database a game's cards come from, for messages. */
+fun dataSource(game: Game): String = when (game) {
+    Game.CYBERPUNK -> "Netdeck.gg"
+    Game.MAGIC -> "Scryfall"
+    Game.YUGIOH -> "YGOPRODeck"
+    Game.POKEMON -> "TCGdex"
+    Game.LORCANA -> "Lorcast"
+    Game.ONEPIECE -> "OPTCG API"
+    Game.WEISS -> "WeissSchwarz-ENG-DB"
+}
+
 /* ---------------- Database on the phone ---------------- */
 
-class Db(ctx: Context, name: String = "tcgbinder.db") : SQLiteOpenHelper(ctx, name, null, 4) {
+class Db(ctx: Context, name: String = "tcgbinder.db") : SQLiteOpenHelper(ctx, name, null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE history (rowid INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, game TEXT NOT NULL, id TEXT NOT NULL, finish TEXT NOT NULL, delta INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE packs (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL)")
         db.execSQL("CREATE TABLE wishes (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL)")
         db.execSQL("CREATE TABLE decks (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL)")
-        db.execSQL("CREATE TABLE cards (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL, updated INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE cards (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL, updated INTEGER NOT NULL, manual INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE entries (k TEXT PRIMARY KEY, game TEXT NOT NULL, id TEXT NOT NULL, counts TEXT NOT NULL, added_at INTEGER NOT NULL, loc TEXT NOT NULL DEFAULT '', cond TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE setlists (k TEXT PRIMARY KEY, ids TEXT NOT NULL, updated INTEGER NOT NULL)")
     }
@@ -862,6 +883,8 @@ class Db(ctx: Context, name: String = "tcgbinder.db") : SQLiteOpenHelper(ctx, na
             db.execSQL("CREATE TABLE IF NOT EXISTS history (rowid INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, game TEXT NOT NULL, id TEXT NOT NULL, finish TEXT NOT NULL, delta INTEGER NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS packs (k TEXT PRIMARY KEY, game TEXT NOT NULL, json TEXT NOT NULL)")
         }
+        // Placeholder flag: lets the background check look only at cards entered by hand.
+        if (oldVersion < 5) db.execSQL("ALTER TABLE cards ADD COLUMN manual INTEGER NOT NULL DEFAULT 0")
     }
 
     fun history(limit: Int): List<HistoryRow> {
@@ -994,13 +1017,31 @@ class Db(ctx: Context, name: String = "tcgbinder.db") : SQLiteOpenHelper(ctx, na
         try {
             val now = System.currentTimeMillis()
             for (card in cards) {
-                val v = ContentValues().apply { put("k", card.key); put("game", card.game.key); put("json", card.toJson()); put("updated", now) }
+                val v = ContentValues().apply { put("k", card.key); put("game", card.game.key); put("json", card.toJson()); put("updated", now); put("manual", if (card.manual) 1 else 0) }
                 db.insertWithOnConflict("cards", null, v, SQLiteDatabase.CONFLICT_REPLACE)
             }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** Placeholder cards (entered by hand) of a game. */
+    fun manualCards(game: Game): List<TCard> {
+        val out = ArrayList<TCard>()
+        readableDatabase.rawQuery("SELECT json FROM cards WHERE manual = 1 AND game = ?", arrayOf(game.key)).use { c ->
+            while (c.moveToNext()) TCard.fromJson(c.getString(0))?.let { out += it }
+        }
+        return out
+    }
+
+    fun deleteCard(key: String) {
+        writableDatabase.delete("cards", "k = ?", arrayOf(key))
+    }
+
+    /** Points the history of a placeholder at the real card. */
+    fun renameInHistory(game: Game, from: String, to: String) {
+        writableDatabase.execSQL("UPDATE history SET id = ? WHERE game = ? AND id = ?", arrayOf(to, game.key, from))
     }
 
     fun setList(key: String): Pair<List<String>, Long>? =
@@ -1060,6 +1101,15 @@ class Settings(ctx: Context, val profileId: String = MAIN_PROFILE) {
         val v = keep.coerceIn(0, 20)
         tradeKeep = tradeKeep + (game to v)
         prefs.edit().putInt("trade_" + game.key, v).apply()
+    }
+
+    /** Cyberpunk: copies of each Legend kept before it's offered for trade. 0 = same as the other cards. */
+    var legendKeep by mutableStateOf(prefs.getInt("trade_legend", 0))
+        private set
+
+    fun updateLegendKeep(keep: Int) {
+        legendKeep = keep.coerceIn(0, 20)
+        prefs.edit().putInt("trade_legend", legendKeep).apply()
     }
 
     /** Optional features per game: "loc" storage locations, "cond" condition, "binder" binder view, "decks" decks, "reserve" cards in decks reserved. */
@@ -1171,6 +1221,7 @@ class Settings(ctx: Context, val profileId: String = MAIN_PROFILE) {
         .put("current", current?.key)
         .put("langs", JSONObject().apply { cardLanguages.forEach { (g, l) -> if (l.isNotEmpty()) put(g.key, JSONArray(l.toList())) } })
         .put("trade", JSONObject().apply { tradeKeep.forEach { (g, k) -> put(g.key, k) } })
+        .put("tradeLegend", legendKeep)
         .put("theme", theme)
         .put("extras", JSONObject().apply { extras.forEach { (g, e) -> if (e.isNotEmpty()) put(g.key, JSONArray(e.toList())) } })
 
@@ -1187,6 +1238,7 @@ class Settings(ctx: Context, val profileId: String = MAIN_PROFILE) {
             prefs.edit().apply { next.forEach { (g, v) -> putString("langs_" + g.key, v.joinToString(",")) } }.apply()
         }
         o.optJSONObject("trade")?.let { t -> Game.values().forEach { g -> if (t.has(g.key)) updateTradeKeep(g, t.optInt(g.key)) } }
+        if (o.has("tradeLegend")) updateLegendKeep(o.optInt("tradeLegend"))
         if (o.has("theme")) updateTheme(o.optString("theme", theme))
         o.optJSONObject("extras")?.let { x ->
             val next = Game.values().associateWith { g ->
@@ -1439,9 +1491,13 @@ class Repo(private val ctx: Context, val providers: Map<Game, Provider>, val pro
     /**
      * Copies above [keep] per printing and finish. With [reserve], copies used in decks are not offered either.
      */
-    fun tradeable(g: Game, keep: Int, reserve: Boolean = false): List<Triple<TCard, String, Int>> {
+    fun tradeable(g: Game, keep: Int, reserve: Boolean = false, legendKeep: Int = 0): List<Triple<TCard, String, Int>> {
         if (keep <= 0) return emptyList()
-        val raw = owned(g).flatMap { (e, c) -> e.counts.filter { it.value > keep }.map { (f, n) -> Triple(c, f, n - keep) } }
+        val raw = owned(g).flatMap { (e, c) ->
+            // Cyberpunk Legends can have a keep limit of their own.
+            val k = if (legendKeep > 0 && c.isLegend) legendKeep else keep
+            e.counts.filter { it.value > k }.map { (f, n) -> Triple(c, f, n - k) }
+        }
         if (!reserve) return raw
         val out = ArrayList<Triple<TCard, String, Int>>()
         raw.groupBy { it.first.group }.forEach { (group, items) ->
@@ -1601,7 +1657,7 @@ class Repo(private val ctx: Context, val providers: Map<Game, Provider>, val pro
     }
 
     suspend fun refreshOwned(g: Game): Int {
-        val list = entries(g).mapNotNull { cards[it.key] }
+        val list = entries(g).mapNotNull { cards[it.key] }.filter { !it.manual }
         if (list.isEmpty()) return 0
         val fresh = provider(g).refresh(list)
         withContext(Dispatchers.IO) { db.saveCards(fresh) }
@@ -1614,7 +1670,7 @@ class Repo(private val ctx: Context, val providers: Map<Game, Provider>, val pro
      * Not for Cyberpunk, Lorcana, One Piece and Weiß Schwarz: their whole list is refreshed weekly anyway.
      */
     suspend fun refreshMissingImages(g: Game): Int {
-        val list = entries(g).filter { it.total > 0 }.mapNotNull { cards[it.key] }.filter { it.imageFront.isBlank() }
+        val list = entries(g).filter { it.total > 0 }.mapNotNull { cards[it.key] }.filter { it.imageFront.isBlank() && !it.manual }
         if (list.isEmpty()) return 0
         val fresh = provider(g).refresh(list).filter { it.imageFront.isNotBlank() }
         withContext(Dispatchers.IO) { db.saveCards(fresh) }
@@ -1624,9 +1680,82 @@ class Repo(private val ctx: Context, val providers: Map<Game, Provider>, val pro
 
     /** Completes a short card (details from the database) and stores it if it's yours. */
     suspend fun complete(card: TCard): TCard {
-        if (!card.brief) return card
+        if (!card.brief || card.manual) return card
         val full = runCatching { provider(card.game).details(card) }.getOrNull() ?: return card
         if (entry(card.game, card.id) != null) store(listOf(full)) else cards[full.key] = full
         return full
+    }
+
+    /* ----- placeholders (cards the database doesn't know yet) ----- */
+
+    private fun photoDir() = File(ctx.filesDir, "placeholders").apply { mkdirs() }
+
+    /**
+     * Creates a card by hand. The scan photo (if any) is kept as its picture.
+     * The card is flagged as a placeholder, so the background check can look for it in the database later.
+     */
+    suspend fun createPlaceholder(
+        game: Game, name: String, set: String, number: String, lang: String, rarity: String, type: String,
+        photo: Uri?, finish: String, qty: Int,
+    ): TCard {
+        val id = "manual-" + System.currentTimeMillis().toString(36)
+        val picture = if (photo == null) "" else withContext(Dispatchers.IO) {
+            runCatching {
+                val bmp = Photos.load(ctx, photo, 1200) ?: return@runCatching ""
+                val f = File(photoDir(), "$id.jpg")
+                FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                "file://" + f.path
+            }.getOrDefault("")
+        }
+        val card = TCard(
+            game = game, id = id, group = "manual:" + name.trim().lowercase(), name = name.trim(), printedName = "",
+            lang = lang.ifBlank { "en" }, set = set.trim().uppercase(), setName = "", number = number.trim(), rarity = rarity.trim(),
+            typeLine = type.trim(), cost = "", category = if (game == Game.CYBERPUNK) "Retail" else "",
+            types = listOfNotNull(type.trim().ifBlank { null }), stats = emptyList(), text = "", printedText = "", artist = "",
+            finishes = game.finishes, imageFront = picture, imageBack = "", releasedAt = "",
+            slot = id, manual = true,
+        )
+        add(card, if (finish in game.finishes) finish else game.finishes.first(), qty)
+        return card
+    }
+
+    /** Looks for your placeholders in the database. Returns pairs of (placeholder, card found). */
+    suspend fun checkPlaceholders(g: Game, langs: Set<String>): List<Pair<TCard, TCard>> {
+        val list = withContext(Dispatchers.IO) { db.manualCards(g) }.filter { entry(g, it.id) != null || wishes.any { w -> w.id == it.id } }
+        if (list.isEmpty()) return emptyList()
+        val lines = list.map { ImportLine(1, it.name, it.set, it.number, it.finishes.first(), it.lang) }
+        val found = runCatching { provider(g).resolve(lines, langs + list.map { it.lang }) {} }.getOrNull() ?: return emptyList()
+        return list.zip(found).mapNotNull { (ph, c) -> if (c != null && !c.manual) ph to c else null }
+    }
+
+    fun placeholderCount(g: Game): Int = entries(g).count { it.total > 0 && cards[it.key]?.manual == true }
+
+    /** Moves everything of a placeholder to the real card: copies, wishes, decks, booster diary and history. */
+    fun migratePlaceholder(ph: TCard, real: TCard) {
+        store(listOf(real))
+        val g = ph.game
+        entry(g, ph.id)?.let { e ->
+            val counts = HashMap<String, Int>()
+            e.counts.forEach { (f, n) ->
+                val to = if (f in real.finishes) f else real.finishes.first()
+                counts[to] = (counts[to] ?: 0) + n
+            }
+            move(e, real, counts)
+        }
+        wishes.filter { it.game == g && it.id == ph.id }.forEach { w ->
+            deleteWish(w)
+            saveWish(w.copy(id = real.id, group = real.group))
+        }
+        decks(g).filter { d -> d.lines.any { it.id == ph.id } }.forEach { d ->
+            saveDeck(d.copy(lines = d.lines.map { if (it.id == ph.id) it.copy(id = real.id, group = real.group) else it }))
+        }
+        packs(g).filter { pk -> pk.cards.any { it.id == ph.id } }.forEach { pk ->
+            savePack(pk.copy(cards = pk.cards.map { if (it.id == ph.id) it.copy(id = real.id) else it }))
+        }
+        db.renameInHistory(g, ph.id, real.id)
+        for (i in history.indices) if (history[i].game == g && history[i].id == ph.id) history[i] = history[i].copy(id = real.id)
+        db.deleteCard(ph.key)
+        cards.remove(ph.key)
+        if (ph.imageFront.startsWith("file://")) File(ph.imageFront.removePrefix("file://")).delete()
     }
 }

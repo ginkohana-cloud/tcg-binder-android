@@ -283,10 +283,10 @@ fun wishLine(provider: Provider, card: TCard, w: Wish): String = when {
 }
 
 /** Text to share: what you're looking for and (if the trade list is on) what you offer. */
-fun wishShareText(game: Game, repo: Repo, s: Strings, withTrade: Int, reserve: Boolean = false): String {
+fun wishShareText(game: Game, repo: Repo, s: Strings, withTrade: Int, reserve: Boolean = false, legendKeep: Int = 0): String {
     val provider = repo.provider(game)
     val wants = repo.wishes(game).mapNotNull { w -> repo.card(game, w.id)?.let { wishLine(provider, it, w) } }.sorted()
-    val offers = repo.tradeable(game, withTrade, reserve).sortedBy { it.first.name.lowercase() }.map { (c, f, n) -> provider.exportLine(c, f, n) }
+    val offers = repo.tradeable(game, withTrade, reserve, legendKeep).sortedBy { it.first.name.lowercase() }.map { (c, f, n) -> provider.exportLine(c, f, n) }
     val out = StringBuilder()
     if (wants.isNotEmpty()) {
         out.append(s.wishHeader(game.title)).append('\n')
