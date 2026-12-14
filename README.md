@@ -116,6 +116,7 @@ Requires Android 8.0 or newer. Lorcana card images need Android 12 or newer.
 - **Experimental binder page scan** (Settings → Experimental): photograph a whole 9-pocket page; the app reads all cards at once, shows them in a 3 × 3 grid (green = sure, yellow = please check, grey = empty) and adds them after checking. Pockets can be corrected or marked empty.
 - **Menu:** **+** (bottom right) adds cards (camera, serial scan, binder page, photos, search). The ☰ menu is grouped into Collection, Trade & data and App; "Refresh card data" is in Settings.
 - **Design:** dark, light or like the phone, with each game's colours.
+- **Update check:** once a day the app looks at this repository's latest release and offers to open the release page when there's a newer version (Settings → Check for updates; also About → Check for updates).
 
 </details>
 

@@ -603,6 +603,15 @@ open class Strings {
     open val switched: (Int) -> String = { n -> if (n == 1) "1 card switched to the real data" else "$n cards switched to the real data" }
     open val legendOwn: String = "Own limit for Legends"
     open val legendKeep: String = "Keep per Legend"
+    open val updateTitle: String = "New version available"
+    open val updateBody: (String, String) -> String = { new, old -> "TCG Binder $new is available on GitHub (you have $old). Download the APK from the release page and install it over the current app; your collection stays." }
+    open val updateDownload: String = "Open release page"
+    open val updateSkip: String = "Skip version"
+    open val updateCheckTitle: String = "Check for updates"
+    open val updateCheckNote: String = "Once a day, looks on GitHub for a newer version of the app."
+    open val updateCheckNow: String = "Check for updates"
+    open val updateNone: String = "You have the latest version."
+    open val updateFailed: String = "Couldn't reach GitHub."
     open val liveSoundTitle: String = "Ping sound"
     open val liveSoundNote: String = "Short sound when a card was added (follows the notification volume)."
     open val liveHold: String = "Hold a card in the frame…"
@@ -1089,6 +1098,15 @@ val GermanStrings: Strings = object : Strings() {
     override val switched: (Int) -> String = { n -> if (n == 1) "1 Karte auf die echten Daten umgestellt" else "$n Karten auf die echten Daten umgestellt" }
     override val legendOwn: String = "Eigene Grenze für Legenden"
     override val legendKeep: String = "Behalten pro Legende"
+    override val updateTitle: String = "Neue Version verfügbar"
+    override val updateBody: (String, String) -> String = { new, old -> "TCG Binder $new ist auf GitHub verfügbar (installiert: $old). Lade die APK auf der Release-Seite herunter und installiere sie über die aktuelle App; deine Sammlung bleibt erhalten." }
+    override val updateDownload: String = "Release-Seite öffnen"
+    override val updateSkip: String = "Version überspringen"
+    override val updateCheckTitle: String = "Nach Updates suchen"
+    override val updateCheckNote: String = "Schaut einmal am Tag auf GitHub, ob es eine neuere Version der App gibt."
+    override val updateCheckNow: String = "Nach Updates suchen"
+    override val updateNone: String = "Du hast die neueste Version."
+    override val updateFailed: String = "GitHub ist nicht erreichbar."
     override val liveSoundTitle: String = "Ping-Ton"
     override val liveSoundNote: String = "Kurzer Ton, wenn eine Karte hinzugefügt wurde (richtet sich nach der Benachrichtigungslautstärke)."
     override val liveHold: String = "Karte in den Rahmen halten…"
@@ -1555,6 +1573,15 @@ val FrenchStrings: Strings = object : Strings() {
     override val switched: (Int) -> String = { n -> if (n == 1) "1 carte passée aux vraies données" else "$n cartes passées aux vraies données" }
     override val legendOwn: String = "Limite propre pour les Légendes"
     override val legendKeep: String = "Garder par Légende"
+    override val updateTitle: String = "Nouvelle version disponible"
+    override val updateBody: (String, String) -> String = { new, old -> "TCG Binder $new est disponible sur GitHub (installée : $old). Téléchargez l’APK sur la page de la version et installez-la par-dessus l’app actuelle ; votre collection est conservée." }
+    override val updateDownload: String = "Ouvrir la page de la version"
+    override val updateSkip: String = "Ignorer cette version"
+    override val updateCheckTitle: String = "Rechercher des mises à jour"
+    override val updateCheckNote: String = "Vérifie une fois par jour sur GitHub s’il existe une version plus récente de l’app."
+    override val updateCheckNow: String = "Rechercher des mises à jour"
+    override val updateNone: String = "Vous avez la dernière version."
+    override val updateFailed: String = "Impossible de joindre GitHub."
     override val liveSoundTitle: String = "Son de confirmation"
     override val liveSoundNote: String = "Petit son quand une carte est ajoutée (suit le volume des notifications)."
     override val liveHold: String = "Tenez une carte dans le cadre…"

@@ -1183,6 +1183,24 @@ class Settings(ctx: Context, val profileId: String = MAIN_PROFILE) {
         prefs.edit().putBoolean("live_sound", on).apply()
     }
 
+    /** Look on GitHub once a day for a newer version of the app. */
+    var updateCheck by mutableStateOf(prefs.getBoolean("update_check", true))
+        private set
+
+    fun updateUpdateCheck(on: Boolean) {
+        updateCheck = on
+        prefs.edit().putBoolean("update_check", on).apply()
+    }
+
+    /** A version the user chose to skip ("Skip this version"). */
+    var skippedVersion by mutableStateOf(prefs.getString("update_skip", "") ?: "")
+        private set
+
+    fun skipVersion(v: String) {
+        skippedVersion = v
+        prefs.edit().putString("update_skip", v).apply()
+    }
+
     /** "dark", "light" or "system". */
     var theme by mutableStateOf(prefs.getString("theme", "dark") ?: "dark")
         private set

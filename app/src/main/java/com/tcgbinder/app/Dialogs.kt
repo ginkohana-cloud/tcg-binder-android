@@ -895,6 +895,14 @@ fun SettingsDialog(settings: Settings, repo: Repo, onDismiss: () -> Unit, onProf
                     })
                 }
                 Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().clickable { settings.updateUpdateCheck(!settings.updateCheck) }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.updateCheckTitle, fontWeight = FontWeight.Bold, color = Paper)
+                        Text(s.updateCheckNote, color = Muted, fontSize = 12.sp)
+                    }
+                    Switch(checked = settings.updateCheck, onCheckedChange = { settings.updateUpdateCheck(it) })
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(s.experimentalTitle, fontWeight = FontWeight.Bold, color = Paper)
                 Row(Modifier.fillMaxWidth().clickable { settings.updateLiveScan(!settings.liveScan) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1190,7 +1198,7 @@ fun ExportDialog(onText: () -> Unit, onCsv: () -> Unit, onWish: (() -> Unit)?, t
 }
 
 @Composable
-fun AboutDialog(games: List<Game>, onDismiss: () -> Unit) {
+fun AboutDialog(games: List<Game>, onDismiss: () -> Unit, onCheckUpdate: () -> Unit = {}) {
     val s = LocalStrings.current
     val ctx = LocalContext.current
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
@@ -1209,6 +1217,7 @@ fun AboutDialog(games: List<Game>, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("TCG Binder", fontSize = 22.sp, fontWeight = FontWeight.Black, color = LocalPalette.current.accent)
                 Text(s.version(version), color = Muted)
+                TextButton(onClick = onCheckUpdate, contentPadding = PaddingValues(0.dp)) { Text(s.updateCheckNow) }
                 Spacer(Modifier.height(6.dp))
                 Text(s.aboutIntro, color = Paper, fontSize = 14.sp, lineHeight = 19.sp)
 

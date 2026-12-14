@@ -315,6 +315,7 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
     var manual by remember { mutableStateOf(false) }
     var manualDraft by remember { mutableStateOf<ManualDraft?>(null) }
     var foundPlaceholders by remember { mutableStateOf<List<Pair<TCard, TCard>>>(emptyList()) }
+    var update by remember { mutableStateOf<AppRelease?>(null) }
     var statsOpen by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
@@ -385,6 +386,14 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
                 settings.markRun(job)
                 if (found.getOrThrow().isNotEmpty()) foundPlaceholders = found.getOrThrow()
             }
+        }
+    }
+    // New app version on GitHub: look once a day (unless switched off or that version was skipped).
+    LaunchedEffect(Unit) {
+        if (settings.updateCheck && System.currentTimeMillis() - settings.lastRun("update") > 24L * 60 * 60 * 1000) {
+            val r = Updates.latest() ?: return@LaunchedEffect
+            settings.markRun("update")
+            if (Updates.isNewer(r.version, Updates.installedVersion(ctx)) && r.version != settings.skippedVersion) update = r
         }
     }
     // Pokémon texts are stored differently since this version (energy symbols, no HTML): reload owned cards once.
@@ -1045,7 +1054,23 @@ fun BinderScreen(game: Game, repo: Repo, settings: Settings, profiles: ProfileSt
         onProfiles = { settingsOpen = false; profilesOpen = true },
         onRefresh = { settingsOpen = false; refreshAll() },
     )
-    if (aboutOpen) AboutDialog(settings.games, onDismiss = { aboutOpen = false })
+    if (aboutOpen) AboutDialog(settings.games, onDismiss = { aboutOpen = false }, onCheckUpdate = {
+        scope.launch {
+            val r = Updates.latest()
+            when {
+                r == null -> msg(s.updateFailed)
+                Updates.isNewer(r.version, Updates.installedVersion(ctx)) -> { aboutOpen = false; update = r }
+                else -> msg(s.updateNone)
+            }
+        }
+    })
+    update?.let { r ->
+        UpdateDialog(
+            release = r, installed = Updates.installedVersion(ctx),
+            onSkip = { settings.skipVersion(r.version); update = null },
+            onDismiss = { update = null },
+        )
+    }
     if (exporting) {
         ExportDialog(
             onText = {
